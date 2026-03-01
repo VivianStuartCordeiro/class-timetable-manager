@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Timetable Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="box">
+        <h2>📅 Class Timetable Manager</h2>
+        
+        <div class="form-group">
+            <input type="text" id="class_name" placeholder="Class Name (e.g., 10-A)">
+            <input type="text" id="subject" placeholder="Subject">
+            <input type="text" id="teacher" placeholder="Teacher Name">
+            <div class="time-row">
+                <input type="time" id="start_time">
+                <input type="time" id="end_time">
+            </div>
+            <select id="day">
+                <option>Monday</option><option>Tuesday</option>
+                <option>Wednesday</option><option>Thursday</option>
+                <option>Friday</option>
+            </select>
+            <button onclick="save()">Add to Timetable</button>
+            <button onclick="window.print()" style="background: #6c757d; margin-top: 10px;">🖨️ Print Timetable</button>
+        </div>
+
+        <div class="search-container">
+    <input type="text" id="searchInput" placeholder="🔍 Search by Teacher or Subject..." onkeyup="filterTable()">
+</div>
+
+        <table id="list">
+            <thead>
+                <tr>
+                    <th>Day</th>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Time</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
