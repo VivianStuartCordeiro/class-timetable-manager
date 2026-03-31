@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassGrid — Timetable Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Reset & Tokens ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0c10;
+      --surface:   #13141a;
+      --surface2:  #1c1e28;
+      --border:    rgba(255,255,255,0.07);
+      --border2:   rgba(255,255,255,0.12);
+      --text:      #e8e8f0;
+      --muted:     #7a7a96;
+      --accent:    #c8a96e;   /* warm gold */
+      --accent2:   #e8d5a3;
+      --danger:    #e05c5c;
+      --success:   #5cb87a;
+      --radius:    12px;
+      --radius-lg: 20px;
+      --shadow:    0 8px 40px rgba(0,0,0,0.5);
+      --font-head: 'Cormorant Garamond', Georgia, serif;
+      --font-body: 'DM Sans', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+      --transition: 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ─── Background Texture ─────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(200,169,110,0.05) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 60% at 80% 90%, rgba(99,102,241,0.04) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ─── Layout ─────────────────────────────────────────────── */
+    .app { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* ─── Header ─────────────────────────────────────────────── */
+    header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 48px 0 36px;
+      border-bottom: 1px solid var(--border);
+      gap: 24px; flex-wrap: wrap;
+    }
+    .header-left {}
+    .wordmark {
+      font-family: var(--font-head);
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      line-height: 1;
+    }
+    .wordmark span { color: var(--accent); }
+    .tagline {
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+    .header-actions { display: flex; gap: 12px; align-items: center; }
+
+    /* ─── Stats Bar ──────────────────────────────────────────── */
+    .stats-bar {
+      display: flex; gap: 1px;
+      background: var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: 28px 0;
+      border: 1px solid var(--border);
+    }
+    .stat {
+      flex: 1; padding: 18px 20px;
+      background: var(--surface);
+      text-align: center;
+      transition: background var(--transition);
+    }
+    .stat:hover { background: var(--surface2); }
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 1.75rem;
+      font-weight: 500;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 4px; }
+
+    /* ─── View Toggle ────────────────────────────────────────── */
+    .controls {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; gap: 16px; flex-wrap: wrap;
+    }
+    .view-toggle {
+      display: flex; background: var(--surface); border-radius: var(--radius);
+      padding: 4px; border: 1px solid var(--border);
+    }
+    .view-btn {
+      padding: 8px 18px; border: none; background: transparent;
+      color: var(--muted); font-family: var(--font-body); font-size: 13px;
+      font-weight: 500; cursor: pointer; border-radius: 5px;
+      transition: all var(--transition);
+    }
+    .view-btn.active { background: var(--surface2); color: var(--text); }
+
+    .search-box {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 8px 14px;
+      transition: border-color var(--transition);
+    }
+    .search-box:focus-within { border-color: var(--accent); }
+    .search-box input {
+      background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--font-body); font-size: 13px;
+      width: 200px;
+    }
+    .search-box input::placeholder { color: var(--muted); }
+    .search-icon { color: var(--muted); font-size: 14px; }
+
+    /* ─── Buttons ────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: var(--radius);
+      font-family: var(--font-body); font-size: 13px; font-weight: 500;
+      cursor: pointer; border: none; transition: all var(--transition);
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent); color: #0b0c10;
+    }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(200,169,110,0.3); }
+    .btn-ghost {
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+    .btn-danger {
+      background: transparent; color: var(--danger);
+      border: 1px solid rgba(224,92,92,0.25);
+    }
+    .btn-danger:hover { background: rgba(224,92,92,0.1); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    /* ─── Weekly Grid View ───────────────────────────────────── */
+    #view-grid { display: block; }
+    #view-list { display: none; }
+
+    .week-grid {
+      display: grid;
+      grid-template-columns: 44px repeat(5, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .day-header {
+      background: var(--surface);
+      padding: 7px 4px;
+      text-align: center;
+    }
+    .day-header .day-name {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.10em;
+      color: var(--muted); font-weight: 600;
+    }
+    .day-header.today .day-name { color: var(--accent); }
+    .time-col {
+      background: var(--surface);
+      grid-column: 1;
+    }
+    .day-col {
+      background: var(--surface);
+      min-height: 30px;
+      padding: 3px;
+      position: relative;
+    }
+    .time-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--muted);
+      padding: 5px 4px 5px 2px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .time-slot-row {
+      border-bottom: 1px solid var(--border);
+      height: 48px;
+      position: relative;
+    }
+
+    /* ─── Class Card (Grid) ──────────────────────────────────── */
+    .class-card-grid {
+      border-radius: 5px;
+      padding: 4px 6px;
+      margin-bottom: 3px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all var(--transition);
+      border-left: 2px solid transparent;
+    }
+    .class-card-grid::before {
+      content: ''; position: absolute; inset: 0;
+      background: currentColor; opacity: 0.12;
+    }
+    .class-card-grid:hover { transform: translateX(2px); }
+    .class-card-grid:hover::before { opacity: 0.18; }
+    .card-subject {
+      font-size: 9px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; opacity: 0.9;
+    }
+    .card-name { font-size: 10px; font-weight: 500; margin-top: 1px; }
+    .card-time { font-family: var(--font-mono); font-size: 9px; opacity: 0.7; margin-top: 2px; }
+
+    /* ─── List View ──────────────────────────────────────────── */
+    .list-view { display: flex; flex-direction: column; gap: 8px; }
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 3px auto 1fr auto auto auto;
+      align-items: center;
+      gap: 16px;
+      transition: all var(--transition);
+      animation: slideUp 0.3s ease both;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .list-item:hover { border-color: var(--border2); background: var(--surface2); }
+    .list-item-bar { width: 3px; height: 40px; border-radius: 2px; }
+    .list-item-day {
+      font-family: var(--font-mono); font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--muted); min-width: 28px; text-align: center;
+    }
+    .list-item-info {}
+    .list-item-name { font-weight: 500; font-size: 15px; }
+    .list-item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .list-item-time {
+      font-family: var(--font-mono); font-size: 12px;
+      color: var(--muted); white-space: nowrap;
+    }
+    .list-item-room {
+      font-size: 12px; color: var(--muted);
+      background: var(--surface2); padding: 4px 10px;
+      border-radius: 6px; white-space: nowrap;
+    }
+    .list-item-actions { display: flex; gap: 6px; }
+
+    /* ─── Empty State ────────────────────────────────────────── */
+    .empty-state {
+      text-align: center; padding: 80px 20px;
+      display: none;
+    }
+    .empty-state.visible { display: block; }
+    .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+    .empty-title { font-family: var(--font-head); font-size: 1.5rem; color: var(--muted); }
+    .empty-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+    /* ─── Modal Overlay ──────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-lg);
+      width: 100%; max-width: 520px;
+      padding: 36px;
+      box-shadow: var(--shadow);
+      transform: translateY(20px) scale(0.97);
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+    .modal-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    .modal-title { font-family: var(--font-head); font-size: 1.75rem; font-weight: 700; }
+    .modal-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .modal-close {
+      background: var(--surface2); border: none; cursor: pointer;
+      color: var(--muted); width: 32px; height: 32px; border-radius: 5px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; transition: all var(--transition); flex-shrink: 0;
+    }
+    .modal-close:hover { color: var(--text); background: var(--border2); }
+
+    /* ─── Form ───────────────────────────────────────────────── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+    input, select {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--font-body); font-size: 14px;
+      padding: 10px 14px; border-radius: var(--radius);
+      outline: none; transition: border-color var(--transition);
+      width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    select option { background: var(--surface2); }
+    input[type="color"] {
+      padding: 4px 8px; height: 42px; cursor: pointer;
+    }
+    .color-row { display: flex; gap: 8px; align-items: center; }
+    .color-preset {
+      width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
+      cursor: pointer; transition: transform var(--transition), border-color var(--transition);
+      flex-shrink: 0;
+    }
+    .color-preset:hover { transform: scale(1.15); }
+    .color-preset.selected { border-color: white; }
+    .form-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+
+    /* ─── Toast ──────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: var(--radius); padding: 14px 20px;
+      font-size: 13px; box-shadow: var(--shadow);
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 200; display: flex; align-items: center; gap: 10px;
+      max-width: 320px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success .toast-icon { color: var(--success); }
+    #toast.error .toast-icon { color: var(--danger); }
+
+    /* ─── Loading ────────────────────────────────────────────── */
+    .loading {
+      text-align: center; padding: 60px;
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+    }
+    .spinner {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading p { color: var(--muted); font-size: 13px; }
+
+    /* ─── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .week-grid { display: none; }
+      #view-list { display: block !important; }
+      .view-toggle { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      header { padding: 28px 0 24px; }
+      .stats-bar { flex-direction: column; gap: 0; }
+      .list-item { grid-template-columns: 3px auto 1fr auto; }
+      .list-item-room { display: none; }
+    }
+
+    /* ─── Print Timetable Panel ──────────────────────────────── */
+    #print-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      margin-top: 36px;
+    }
+    #print-panel.visible { display: block; animation: slideUp 0.3s ease both; }
+    .print-panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .print-panel-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; }
+    .print-panel-actions { display: flex; gap: 10px; }
+
+    /* Print Table */
+    .print-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .print-table th {
+      background: var(--surface2); padding: 10px 14px;
+      text-align: left; font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+      border-bottom: 1px solid var(--border2);
+    }
+    .print-table td {
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .print-table tr:last-child td { border-bottom: none; }
+    .print-table tr:hover td { background: var(--surface2); }
+    .pt-dot {
+      display: inline-block; width: 8px; height: 8px;
+      border-radius: 50%; margin-right: 8px; flex-shrink: 0;
+      vertical-align: middle;
+    }
+    .pt-class { font-weight: 500; }
+    .pt-subject { color: var(--muted); font-size: 12px; }
+    .pt-badge {
+      display: inline-block; padding: 3px 9px;
+      border-radius: 20px; font-size: 11px; font-weight: 500;
+      background: var(--surface2); color: var(--muted);
+    }
+    .print-group-header td {
+      padding: 14px 14px 6px;
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--accent); background: transparent !important;
+      border-bottom: none;
+    }
+
+    /* ─── @media print ───────────────────────────────────────── */
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      body::before { display: none; }
+      .app { max-width: 100%; padding: 0 16px; }
+      header, .stats-bar, .controls, #view-grid,
+      #view-list, #empty-state, #loading,
+      .print-panel-actions, #toast, .modal-overlay { display: none !important; }
+      #print-panel { display: block !important; border: none; padding: 0; margin: 0; background: transparent; }
+      .print-panel-header { border-bottom: 2px solid #111; }
+      .print-panel-title { color: #111; font-size: 1.2rem; }
+      .print-table th { background: #f4f4f4 !important; color: #444; border-bottom: 1px solid #ccc; }
+      .print-table td { border-bottom: 1px solid #e5e5e5; color: #222; }
+      .print-group-header td { color: #555 !important; }
+      .pt-badge { background: #eee !important; color: #555 !important; }
+      .pt-subject { color: #666; }
+      .print-watermark { display: block !important; }
+    }
+    .print-watermark {
+      display: none;
+      text-align: center; margin-top: 32px;
+      font-size: 11px; color: #aaa;
+    }
+
+    @media (max-width: 768px) {
+      .week-grid { display: none; }
+      #view-list { display: block !important; }
+      .view-toggle { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- Header -->
+    <header>
+      <div class="header-left">
+        <div class="wordmark">Class<span>Grid</span></div>
+        <div class="tagline">Academic Timetable Manager</div>
+      </div>
+      <div class="header-actions">
+        <div class="search-box">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="search-input" placeholder="Search classes…" oninput="filterClasses()" />
+        </div>
+        <button class="btn btn-ghost" onclick="printTimetable()" id="print-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print
+        </button>
+        <button class="btn btn-primary" onclick="openModal()">
+          <span>＋</span> Add Class
+        </button>
+      </div>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Total Classes</div></div>
+      <div class="stat"><div class="stat-value" id="stat-subjects">—</div><div class="stat-label">Subjects</div></div>
+      <div class="stat"><div class="stat-value" id="stat-days">—</div><div class="stat-label">Active Days</div></div>
+      <div class="stat"><div class="stat-value" id="stat-hours">—</div><div class="stat-label">Hrs / Week</div></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="view-toggle">
+        <button class="view-btn active" id="btn-grid" onclick="switchView('grid')">⊞ Grid</button>
+        <button class="view-btn" id="btn-list" onclick="switchView('list')">☰ List</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted)" id="filter-info"></div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>Loading your timetable…</p>
+    </div>
+
+    <!-- Weekly Grid View -->
+    <div id="view-grid" style="display:none">
+      <div class="week-grid" id="week-grid"></div>
+    </div>
+
+    <!-- List View -->
+    <div id="view-list" style="display:none">
+      <div class="list-view" id="list-view"></div>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">📚</div>
+      <div class="empty-title">No classes yet</div>
+      <div class="empty-sub">Add your first class to get started</div>
+    </div>
+
+    <!-- Print Panel -->
+    <div id="print-panel">
+      <div class="print-panel-header">
+        <div>
+          <div class="print-panel-title">📋 Weekly Timetable</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px" id="print-generated"></div>
+        </div>
+        <div class="print-panel-actions">
+          <button class="btn btn-ghost btn-sm" onclick="togglePrintPanel()">✕ Close</button>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Print Now
+          </button>
+        </div>
+      </div>
+      <table class="print-table" id="print-table">
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Subject</th>
+            <th>Time</th>
+            <th>Room</th>
+            <th>Teacher</th>
+          </tr>
+        </thead>
+        <tbody id="print-tbody"></tbody>
+      </table>
+      <div class="print-watermark">Generated by ClassGrid · Academic Timetable Manager</div>
+    </div>
+
+  </div><!-- /.app -->
+
+  <!-- Toast -->
+  <div id="toast">
+    <span class="toast-icon" id="toast-icon"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="modal-title">Add Class</div>
+          <div class="modal-sub" id="modal-sub">Fill in the details for your class</div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Class Name *</label>
+          <input type="text" id="f-class-name" placeholder="e.g. Linear Algebra" />
+        </div>
+        <div class="form-group">
+          <label>Subject *</label>
+          <input type="text" id="f-subject" placeholder="e.g. Mathematics" />
+        </div>
+        <div class="form-group">
+          <label>Day *</label>
+          <select id="f-day">
+            <option value="">Select day</option>
+            <option value="0">Monday</option>
+            <option value="1">Tuesday</option>
+            <option value="2">Wednesday</option>
+            <option value="3">Thursday</option>
+            <option value="4">Friday</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Room / Location</label>
+          <input type="text" id="f-room" placeholder="e.g. Room 204" />
+        </div>
+        <div class="form-group">
+          <label>Start Time *</label>
+          <input type="time" id="f-start" />
+        </div>
+        <div class="form-group">
+          <label>End Time *</label>
+          <input type="time" id="f-end" />
+        </div>
+        <div class="form-group full">
+          <label>Teacher / Professor</label>
+          <input type="text" id="f-teacher" placeholder="e.g. Dr. Smith" />
+        </div>
+        <div class="form-group full">
+          <label>Color</label>
+          <div class="color-row" id="color-row">
+            <!-- presets injected by JS -->
+            <input type="color" id="f-color" value="#c8a96e" title="Custom color" style="width:42px;flex-shrink:0" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitForm()" id="submit-btn">Save Class</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ─── Constants ──────────────────────────────────────────── */
+    const DAYS = ['Mon','Tue','Wed','Thu','Fri'];
+    const DAYS_FULL = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+    const COLORS = ['#c8a96e','#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899'];
+    const HOURS = Array.from({length:13},(_,i)=>i+8); // 8am–8pm
+
+    let allClasses = [];
+    let editingId = null;
+    let currentView = 'grid';
+
+    /* ─── Color Presets ──────────────────────────────────────── */
+    const colorRow = document.getElementById('color-row');
+    COLORS.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'color-preset' + (c === '#c8a96e' ? ' selected' : '');
+      div.style.background = c;
+      div.dataset.color = c;
+      div.onclick = () => selectColor(c);
+      colorRow.insertBefore(div, document.getElementById('f-color'));
+    });
+
+    function selectColor(c) {
+      document.querySelectorAll('.color-preset').forEach(p => p.classList.remove('selected'));
+      const p = colorRow.querySelector(`[data-color="${c}"]`);
+      if (p) p.classList.add('selected');
+      document.getElementById('f-color').value = c;
+    }
+    document.getElementById('f-color').addEventListener('input', e => {
+      document.querySelectorAll('.color-preset').forEach(p => p.classList.remove('selected'));
+    });
+
+    /* ─── API ────────────────────────────────────────────────── */
+    async function api(method, path, body) {
+      const opts = { method, headers: {'Content-Type':'application/json'} };
+      if (body) opts.body = JSON.stringify(body);
+      const r = await fetch(path, opts);
+      return r.json();
+    }
+
+    /* ─── Load ───────────────────────────────────────────────── */
+    async function load() {
+      document.getElementById('loading').style.display = 'flex';
+      document.getElementById('view-grid').style.display = 'none';
+      document.getElementById('view-list').style.display = 'none';
+      try {
+        allClasses = await api('GET', '/get');
+        renderAll();
+      } catch(e) { showToast('Failed to load timetable','error'); }
+      finally { document.getElementById('loading').style.display = 'none'; }
+    }
+
+    /* ─── Render ─────────────────────────────────────────────── */
+    function renderAll() {
+      updateStats();
+      if (currentView === 'grid') renderGrid(filtered());
+      else renderList(filtered());
+      updateEmpty();
+    }
+
+    function filtered() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      if (!q) return allClasses;
+      return allClasses.filter(c =>
+        c.class_name.toLowerCase().includes(q) ||
+        c.subject.toLowerCase().includes(q) ||
+        (c.teacher||'').toLowerCase().includes(q)
+      );
+    }
+
+    function filterClasses() {
+      const f = filtered();
+      document.getElementById('filter-info').textContent =
+        document.getElementById('search-input').value
+          ? `Showing ${f.length} of ${allClasses.length} classes`
+          : '';
+      renderAll();
+    }
+
+    function updateStats() {
+      const classes = allClasses;
+      const subjects = [...new Set(classes.map(c=>c.subject))].length;
+      const days = [...new Set(classes.map(c=>c.day_of_week))].length;
+      let totalMin = 0;
+      classes.forEach(c => {
+        const [sh,sm] = (c.start_time||'0:0').split(':').map(Number);
+        const [eh,em] = (c.end_time||'0:0').split(':').map(Number);
+        totalMin += (eh*60+em) - (sh*60+sm);
+      });
+      document.getElementById('stat-total').textContent = classes.length;
+      document.getElementById('stat-subjects').textContent = subjects;
+      document.getElementById('stat-days').textContent = days;
+      document.getElementById('stat-hours').textContent = (totalMin/60).toFixed(1);
+    }
+
+    function updateEmpty() {
+      const f = filtered();
+      const el = document.getElementById('empty-state');
+      el.classList.toggle('visible', f.length === 0 && document.getElementById('loading').style.display === 'none');
+    }
+
+    /* ─── Grid View ──────────────────────────────────────────── */
+    function renderGrid(classes) {
+      const grid = document.getElementById('week-grid');
+      grid.innerHTML = '';
+
+      // Corner cell
+      const corner = el('div','day-header');
+      corner.innerHTML = '<div class="day-name">·</div>';
+      grid.appendChild(corner);
+
+      // Day headers
+      const todayIdx = new Date().getDay() - 1; // 0=Mon
+      DAYS.forEach((d,i) => {
+        const h = el('div','day-header' + (i===todayIdx?' today':''));
+        h.innerHTML = `<div class="day-name">${d}</div>`;
+        grid.appendChild(h);
+      });
+
+      // Time rows
+      HOURS.forEach(h => {
+        const timeCell = el('div','time-label');
+        timeCell.textContent = h < 12 ? `${h}am` : h===12 ? '12pm' : `${h-12}pm`;
+        grid.appendChild(timeCell);
+
+        DAYS.forEach((_,d) => {
+          const cell = el('div','day-col');
+          const dayClasses = classes.filter(c => +c.day_of_week === d && startHour(c) === h);
+          dayClasses.forEach(c => cell.appendChild(makeGridCard(c)));
+          grid.appendChild(cell);
+        });
+      });
+    }
+
+    function startHour(c) {
+      return parseInt((c.start_time||'00:00').split(':')[0]);
+    }
+
+    function makeGridCard(c) {
+      const card = el('div','class-card-grid');
+      card.style.color = c.color || '#c8a96e';
+      card.style.borderLeftColor = c.color || '#c8a96e';
+      card.innerHTML = `
+        <div class="card-subject">${esc(c.subject)}</div>
+        <div class="card-name">${esc(c.class_name)}</div>
+        <div class="card-time">${fmt(c.start_time)}–${fmt(c.end_time)}</div>
+      `;
+      card.onclick = () => openModal(c);
+      return card;
+    }
+
+    /* ─── List View ──────────────────────────────────────────── */
+    function renderList(classes) {
+      const list = document.getElementById('list-view');
+      list.innerHTML = '';
+      const sorted = [...classes].sort((a,b) => +a.day_of_week - +b.day_of_week || a.start_time.localeCompare(b.start_time));
+      sorted.forEach((c,i) => {
+        const item = el('div','list-item');
+        item.style.animationDelay = `${i*40}ms`;
+        item.innerHTML = `
+          <div class="list-item-bar" style="background:${c.color||'#c8a96e'}"></div>
+          <div class="list-item-day">${DAYS[+c.day_of_week]||'?'}</div>
+          <div class="list-item-info">
+            <div class="list-item-name">${esc(c.class_name)}</div>
+            <div class="list-item-sub">${esc(c.subject)}${c.teacher?` · ${esc(c.teacher)}`:''}</div>
+          </div>
+          <div class="list-item-time">${fmt(c.start_time)} – ${fmt(c.end_time)}</div>
+          <div class="list-item-room">${esc(c.room||'—')}</div>
+          <div class="list-item-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openModal(allClasses.find(x=>x.id===${c.id}))">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteClass(${c.id})">Delete</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    /* ─── View Switch ────────────────────────────────────────── */
+    function switchView(v) {
+      currentView = v;
+      document.getElementById('btn-grid').classList.toggle('active', v==='grid');
+      document.getElementById('btn-list').classList.toggle('active', v==='list');
+      document.getElementById('view-grid').style.display = v==='grid' ? 'block' : 'none';
+      document.getElementById('view-list').style.display = v==='list' ? 'block' : 'none';
+      renderAll();
+    }
+
+    /* ─── Modal ──────────────────────────────────────────────── */
+    function openModal(cls) {
+      editingId = cls ? cls.id : null;
+      document.getElementById('modal-title').textContent = cls ? 'Edit Class' : 'Add Class';
+      document.getElementById('modal-sub').textContent = cls ? 'Update the details for this class' : 'Fill in the details for your new class';
+      document.getElementById('submit-btn').textContent = cls ? 'Save Changes' : 'Save Class';
+
+      document.getElementById('f-class-name').value = cls?.class_name || '';
+      document.getElementById('f-subject').value = cls?.subject || '';
+      document.getElementById('f-day').value = cls?.day_of_week ?? '';
+      document.getElementById('f-start').value = cls?.start_time || '';
+      document.getElementById('f-end').value = cls?.end_time || '';
+      document.getElementById('f-room').value = cls?.room || '';
+      document.getElementById('f-teacher').value = cls?.teacher || '';
+      const color = cls?.color || '#c8a96e';
+      document.getElementById('f-color').value = color;
+      selectColor(color);
+
+      document.getElementById('modal').classList.add('open');
+      setTimeout(() => document.getElementById('f-class-name').focus(), 300);
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      editingId = null;
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById('modal')) closeModal();
+    }
+
+    document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+
+    /* ─── Submit ─────────────────────────────────────────────── */
+    async function submitForm() {
+      const color = document.getElementById('f-color').value ||
+        ([...document.querySelectorAll('.color-preset.selected')][0]?.dataset.color || '#c8a96e');
+      const data = {
+        class_name: document.getElementById('f-class-name').value.trim(),
+        subject:    document.getElementById('f-subject').value.trim(),
+        day_of_week:document.getElementById('f-day').value,
+        start_time: document.getElementById('f-start').value,
+        end_time:   document.getElementById('f-end').value,
+        room:       document.getElementById('f-room').value.trim(),
+        teacher:    document.getElementById('f-teacher').value.trim(),
+        color,
+      };
+
+      const btn = document.getElementById('submit-btn');
+      btn.textContent = 'Saving…'; btn.disabled = true;
+
+      try {
+        const url = editingId ? `/update/${editingId}` : '/add';
+        const method = editingId ? 'PUT' : 'POST';
+        const res = await api(method, url, data);
+        if (res.error) { showToast(res.error,'error'); }
+        else {
+          showToast(editingId ? 'Class updated!' : 'Class added!','success');
+          closeModal(); load();
+        }
+      } catch(e) { showToast('Something went wrong','error'); }
+      finally { btn.textContent = editingId ? 'Save Changes' : 'Save Class'; btn.disabled = false; }
+    }
+
+    /* ─── Delete ─────────────────────────────────────────────── */
+    async function deleteClass(id) {
+      if (!confirm('Delete this class?')) return;
+      try {
+        await api('DELETE', `/delete/${id}`);
+        showToast('Class deleted','success');
+        load();
+      } catch(e) { showToast('Delete failed','error'); }
+    }
+
+    /* ─── Toast ──────────────────────────────────────────────── */
+    let toastTimer;
+    function showToast(msg, type='success') {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = type==='success' ? '✓' : '✕';
+      t.className = `show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.className = '', 3000);
+    }
+
+    /* ─── Helpers ────────────────────────────────────────────── */
+    function el(tag, cls) { const d=document.createElement(tag); d.className=cls; return d; }
+    function esc(s) { return String(s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function fmt(t) {
+      if (!t) return '—';
+      const [h,m] = t.split(':').map(Number);
+      const ampm = h < 12 ? 'AM' : 'PM';
+      return `${h%12||12}:${String(m).padStart(2,'0')} ${ampm}`;
+    }
+
+    /* ─── Print ──────────────────────────────────────────────── */
+    function printTimetable() {
+      buildPrintTable();
+      document.getElementById('print-panel').classList.add('visible');
+      document.getElementById('print-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function togglePrintPanel() {
+      document.getElementById('print-panel').classList.remove('visible');
+    }
+
+    function buildPrintTable() {
+      const tbody = document.getElementById('print-tbody');
+      tbody.innerHTML = '';
+      document.getElementById('print-generated').textContent =
+        'Generated ' + new Date().toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+
+      const sorted = [...allClasses].sort((a,b) => +a.day_of_week - +b.day_of_week || a.start_time.localeCompare(b.start_time));
+      let lastDay = -1;
+
+      sorted.forEach(c => {
+        const day = +c.day_of_week;
+        if (day !== lastDay) {
+          const groupRow = document.createElement('tr');
+          groupRow.className = 'print-group-header';
+          groupRow.innerHTML = `<td colspan="5">${DAYS_FULL[day] || 'Unknown'}</td>`;
+          tbody.appendChild(groupRow);
+          lastDay = day;
+        }
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><span class="pt-dot" style="background:${c.color||'#c8a96e'}"></span><span class="pt-class">${esc(c.class_name)}</span></td>
+          <td><span class="pt-subject">${esc(c.subject)}</span></td>
+          <td><span class="pt-badge">${fmt(c.start_time)} – ${fmt(c.end_time)}</span></td>
+          <td>${esc(c.room||'—')}</td>
+          <td>${esc(c.teacher||'—')}</td>
+        `;
+        tbody.appendChild(row);
+      });
+
+      if (sorted.length === 0) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td colspan="5" style="text-align:center;color:var(--muted);padding:32px">No classes to display</td>`;
+        tbody.appendChild(row);
+      }
+    }
+
+    /* ─── Boot ───────────────────────────────────────────────── */
+    load();
+    switchView('grid');
+  </script>
+</body>
+</html>
